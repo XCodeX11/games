@@ -1,0 +1,35 @@
+
+name: Stop All Workflows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  stop-all:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel all other workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT_RUN: ${{ github.run_id }}
+        run: |
+          gh run list \
+            --repo "$GH_REPO" \
+            --limit 1000 \
+            --json databaseId,status \
+            --jq '.[] | select(
+              .status == "in_progress" or
+              .status == "queued" or
+              .status == "waiting" or
+              .status == "requested"
+            ) | .databaseId' |
+          while read -r run_id; do
+            if [ "$run_id" != "$CURRENT_RUN" ]; then
+              gh run cancel "$run_id" \
+                --repo "$GH_REPO" || true
+            fi
+          done
